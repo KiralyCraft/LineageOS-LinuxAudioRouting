@@ -16,7 +16,7 @@ Queues are bounded: 20 ms playback credit, an 80 ms playback FIFO, a capture FIF
 
 ## Install and start
 
-1. Install `LinuxAudioRouting-0.1.1.zip` through Magisk, then reboot. This is a separate module; it does not replace the HDMI module or any driver. Its boot service verifies an already matching APK and otherwise installs/updates the ordinary signed `dev.kiraly.linuxaudio` app. `LinuxAudio.apk` is also provided for manual installation. An APK installation failure is logged and does not prevent the broker from starting.
+1. Install `LinuxAudioRouting-0.1.10.zip` through Magisk, then reboot. This is a separate module; it does not replace the HDMI module or any driver. Its boot service verifies an already matching APK and otherwise installs/updates the ordinary signed `dev.kiraly.linuxaudio` app. `LinuxAudio.apk` is also provided for manual installation. An APK installation failure is logged and does not prevent the broker from starting.
 2. Open **Linux Audio**, grant the requested microphone, nearby-device, phone-state and notification permissions, and tap **Start Linux audio**. Start once after each reboot, or use its Quick Settings tile. The service is deliberately not automatically started or granted permissions by root. Capture opens only when a Linux recorder uses a source. A partial wake lock exists only while streams are active. The microphone foreground service continues capturing with the Android activity in the background; Android Settings can still show the grant as "Allow while using the app". Stopping the helper also stops capture.
 3. In the chroot, install required packages if missing: `pipewire pipewire-pulse wireplumber libpulse pavucontrol`. Desktop integration also uses `pasystray` and `pipewire-alsa`. Run the bundle's `./install-linux.sh` as the desktop user. It installs a versioned private runtime and commands under `~/.local/bin`.
 4. Test without changing session defaults:
@@ -159,3 +159,32 @@ retire; the last one releases it even if Headset remains selected. This prevents
 the idle-owner lifecycle behind the observed stuck SCO / blocked stereo return.
 See `diagnostics/android-routing/SCO-LIFETIME-20261010.md` for the pinned framework
 analysis, regression tests and separate Quake latency measurements.
+
+### 0.1.10 PipeWire device-clock scheduling
+
+The bridge now publishes a progressing SPA clock on PipeWire's data loop and
+paces graph cycles at the negotiated quantum. PipeWire's DLL follows Android
+consumption/production through bounded FIFO occupancy; absolute monotonic
+wakeups interpolate between batched device notifications. Graph completion no
+longer immediately requests another block: asynchronous clients such as SDL3
+must have time to produce the next cycle. Delayed wakeups do not replay missed
+cycles in a burst. Stream stop synchronously cancels the driver timer before
+transport retirement. Capture still waits for real data and preserves samples.
+The legacy `LINUX_AUDIO_CLOCK_DRIVER=0` path remains available for comparison.
+
+The Android native playback path starts at two bursts and increases its effective
+AAudio buffer by one burst when the measured underrun count grows, up to the
+actual device capacity. It does not change PCM, routing, codec selection or
+microphone buffering. This brings adaptive underrun handling to the shared-memory
+backend; the older AudioTrack backend already had its own buffer policy.
+
+The broker protocol is unchanged. Use the matched Linux runtime and Android APK;
+an APK update and Start tap are sufficient for an existing 0.1.9 Magisk broker.
+Clock-controller tests include drift, delayed callbacks, epoch reset and
+rate/quantum changes. Live native-PipeWire Quake replay and audible results are
+recorded separately from simulated graph validation in
+`diagnostics/android-routing/clock-crackle-20261013.json`: the installed pair
+had zero Quake playback errors in a 15-second capture, and the user confirmed
+clean sound. Native Android underruns are a separate counter; the buffer adapts
+to them. This is a Phone Speakers result, not a Bluetooth or acoustic-latency
+measurement.

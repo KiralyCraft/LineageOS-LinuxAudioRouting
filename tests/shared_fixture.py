@@ -16,7 +16,6 @@ class SharedFixture:
             self.fds.extend([os.eventfd(0,os.EFD_CLOEXEC|os.EFD_NONBLOCK),os.eventfd(0,os.EFD_CLOEXEC|os.EFD_NONBLOCK)])
             header=struct.pack('<IIQIIIIQ',0x53445541,1,request['epoch'],rate,channels,sample,int(capture),capacity)
             os.pwrite(memory,header,0)
-            for fd in self.fds:sock.sendmsg([b'F'],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[fd]))])
             size=os.fstat(self.fds[0]).st_size
             self.memory=mmap.mmap(self.fds[0],size)
             self.address=ctypes.addressof(ctypes.c_char.from_buffer(self.memory))
@@ -29,6 +28,9 @@ class SharedFixture:
             assert (magic,version,epoch,rate,channels)==(0x53445541,1,request['epoch'],request['rate'],request['channels'])
             assert capacity==size-4096 and sample in (2,4)
             self.width=sample*channels;self.capacity=capacity;self.capture=bool(capture);self.serial=0
+            # Publish only after the simulated consumer is ready; ctypes
+            # library discovery under emulation can outlast the entire FIFO.
+            for fd in self.fds:sock.sendmsg([b'F'],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[fd]))])
         except:
             self.close();raise
     def get(self,offset):return self.load8(self.address+offset,2)

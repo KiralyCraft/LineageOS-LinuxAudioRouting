@@ -2,6 +2,7 @@
 #include "include/transport.h"
 #include "include/latency.h"
 #include "include/preferences.h"
+#include "include/graph_driver.h"
 #include <pipewire/pipewire.h>
 #include <spa/param/audio/format-utils.h>
 #include <spa/param/buffers.h>
@@ -26,9 +27,8 @@ typedef struct
 	struct pw_stream *stream;
 	struct spa_hook listener;
 	struct spa_source *driveEvent;
-	struct spa_source *graphWatchdog;
+	graph_driver_t driver;
 	uint8_t clockDriven;
-	uint8_t inFlight;
 	uint8_t timing;
 	uint64_t reportTime;
 	uint64_t latencyUpdated;
@@ -178,43 +178,12 @@ static void _pipewire_latency(pipewire_endpoint_t *__endpoint)
 	}
 }
 
-static void _pipewire_watchdog(void *__context, uint64_t __expirations)
-{
-	(void)__expirations;
-	pipewire_endpoint_t *_endpoint = __context;
-	if (_endpoint->inFlight != 0)
-	{
-		/* A graph iteration may fail to emit trigger_done. This one-shot
-		 * recovery deadline is not the audio clock or steady-state pacer. */
-		_endpoint->inFlight = 0;
-		pw_loop_signal_event(pw_thread_loop_get_loop(_endpoint->owner->loop), _endpoint->driveEvent);
-	}
-}
-
-static void _pipewire_trigger(pipewire_endpoint_t *__endpoint)
-{
-	uint32_t _frames = __atomic_load_n(&__endpoint->requestFrames, __ATOMIC_ACQUIRE);
-	if (_frames == 0)
-	{
-		_frames = __endpoint->transport.rate / 100;
-	}
-	uint64_t _duration = (uint64_t)_frames * UINT64_C(3000000000) / __endpoint->transport.rate;
-	struct timespec _deadline = {(time_t)(_duration / UINT64_C(1000000000)), (long)(_duration % UINT64_C(1000000000))};
-	__endpoint->inFlight = 1;
-	pw_loop_update_timer(pw_thread_loop_get_loop(__endpoint->owner->loop), __endpoint->graphWatchdog, &_deadline, NULL, false);
-	if (pw_stream_trigger_process(__endpoint->stream) < 0)
-	{
-		__endpoint->inFlight = 0;
-		transport_fail_reason(&__endpoint->transport, 14);
-	}
-}
-
 static void _pipewire_drive(void *__context, uint64_t __count)
 {
 	(void)__count;
 	pipewire_endpoint_t *_endpoint = __context;
 	_pipewire_latency(_endpoint);
-	if (_endpoint->clockDriven == 0 || __atomic_load_n(&_endpoint->processing, __ATOMIC_ACQUIRE) == 0 || _endpoint->inFlight != 0 || pw_stream_get_state(_endpoint->stream, NULL) != PW_STREAM_STATE_STREAMING)
+	if (_endpoint->clockDriven == 0 || __atomic_load_n(&_endpoint->processing, __ATOMIC_ACQUIRE) == 0 || pw_stream_get_state(_endpoint->stream, NULL) != PW_STREAM_STATE_STREAMING)
 	{
 		return;
 	}
@@ -226,40 +195,7 @@ static void _pipewire_drive(void *__context, uint64_t __count)
 	{
 		return;
 	}
-	if (_endpoint->capture != 0)
-	{
-		uint32_t _requested = __atomic_load_n(&_endpoint->requestFrames, __ATOMIC_ACQUIRE);
-		if (_requested == 0)
-		{
-			_requested = _endpoint->transport.rate / 50;
-		}
-		if (__atomic_load_n(&_endpoint->transport.ready, __ATOMIC_ACQUIRE) != 0 && ring_available(&_endpoint->transport.ring) >= (size_t)_requested * _endpoint->frameBytes)
-		{
-			_pipewire_trigger(_endpoint);
-		}
-		return;
-	}
-	uint64_t _produced = __atomic_load_n(&_endpoint->producedFrames, __ATOMIC_ACQUIRE);
-	uint64_t _accepted = __atomic_load_n(&_endpoint->transport.acceptedFrames, __ATOMIC_ACQUIRE);
-	if (_endpoint->transport.writeCredit == 0)
-	{
-		_accepted = __atomic_load_n(&_endpoint->transport.playedFrames, __ATOMIC_ACQUIRE);
-	}
-	if (_produced >= _accepted && _produced - _accepted < _endpoint->transport.rate / 50)
-	{
-		_pipewire_trigger(_endpoint);
-	}
-}
-
-static void _pipewire_trigger_done(void *__context)
-{
-	pipewire_endpoint_t *_endpoint = __context;
-	pw_loop_update_timer(pw_thread_loop_get_loop(_endpoint->owner->loop), _endpoint->graphWatchdog, NULL, NULL, false);
-	_endpoint->inFlight = 0;
-	if (_endpoint->driveEvent != NULL)
-	{
-		pw_loop_signal_event(pw_thread_loop_get_loop(_endpoint->owner->loop), _endpoint->driveEvent);
-	}
+	graph_driver_wake(&_endpoint->driver);
 }
 
 static void _pipewire_transport_event(void *__context)
@@ -294,7 +230,10 @@ static void _pipewire_state(void *__context, enum pw_stream_state __old, enum pw
 		{
 			transport_cancel_capture(&_endpoint->transport);
 		}
-		_endpoint->inFlight = 0;
+		if (_endpoint->clockDriven != 0)
+		{
+			graph_driver_stop(&_endpoint->driver);
+		}
 	}
 	__atomic_store_n(&_endpoint->wanted, __state == PW_STREAM_STATE_STREAMING, __ATOMIC_RELEASE);
 	if (__state == PW_STREAM_STATE_STREAMING && __old != PW_STREAM_STATE_STREAMING)
@@ -452,7 +391,6 @@ static const struct pw_stream_events _pipewire_events = {
 	.state_changed = _pipewire_state,
 	.process = _pipewire_process,
 	.param_changed = _pipewire_format,
-	.trigger_done = _pipewire_trigger_done,
 };
 
 static int32_t _pipewire_barrier(struct spa_loop *__loop, bool __async, uint32_t __sequence, const void *__data, size_t __size, void *__context)
@@ -497,6 +435,10 @@ static void _pipewire_pending(pipewire_endpoint_t *__endpoint, uint8_t __process
 	/* Quiesce main-loop fence/clock callbacks as well as the data-loop
 	 * producer before resetting an epoch or destroying its transport ring. */
 	pw_thread_loop_lock(__endpoint->owner->loop);
+	if (__processing != 1 && __endpoint->clockDriven != 0)
+	{
+		graph_driver_stop(&__endpoint->driver);
+	}
 	struct pw_loop *_dataLoop = pw_stream_get_data_loop(__endpoint->stream);
 	if (_dataLoop != NULL)
 	{
@@ -633,16 +575,11 @@ static pipewire_endpoint_t *_pipewire_create(pipewire_t *__owner, const cJSON *_
 		return NULL;
 	}
 	_endpoint->driveEvent = pw_loop_add_event(pw_thread_loop_get_loop(__owner->loop), _pipewire_drive, _endpoint);
-	_endpoint->graphWatchdog = pw_loop_add_timer(pw_thread_loop_get_loop(__owner->loop), _pipewire_watchdog, _endpoint);
-	if (_endpoint->driveEvent == NULL || _endpoint->graphWatchdog == NULL)
+	if (_endpoint->driveEvent == NULL)
 	{
 		if (_endpoint->driveEvent != NULL)
 		{
 			pw_loop_destroy_source(pw_thread_loop_get_loop(__owner->loop), _endpoint->driveEvent);
-		}
-		if (_endpoint->graphWatchdog != NULL)
-		{
-			pw_loop_destroy_source(pw_thread_loop_get_loop(__owner->loop), _endpoint->graphWatchdog);
 		}
 		pw_stream_destroy(_endpoint->stream);
 		pw_thread_loop_unlock(__owner->loop);
@@ -650,6 +587,7 @@ static pipewire_endpoint_t *_pipewire_create(pipewire_t *__owner, const cJSON *_
 		free(_endpoint);
 		return NULL;
 	}
+	graph_driver_init(&_endpoint->driver, _endpoint->stream, &_endpoint->transport, &_endpoint->producedFrames, _endpoint->capture);
 	pw_stream_add_listener(_endpoint->stream, &_endpoint->listener, &_pipewire_events, _endpoint);
 	uint8_t _storage[1024];
 	struct spa_pod_builder _builder = SPA_POD_BUILDER_INIT(_storage, sizeof(_storage));
@@ -674,8 +612,8 @@ static pipewire_endpoint_t *_pipewire_create(pipewire_t *__owner, const cJSON *_
 	if (_result < 0)
 	{
 		pw_thread_loop_lock(__owner->loop);
+		graph_driver_destroy(&_endpoint->driver);
 		pw_stream_destroy(_endpoint->stream);
-		pw_loop_destroy_source(pw_thread_loop_get_loop(__owner->loop), _endpoint->graphWatchdog);
 		pw_loop_destroy_source(pw_thread_loop_get_loop(__owner->loop), _endpoint->driveEvent);
 		pw_thread_loop_unlock(__owner->loop);
 		ring_destroy(&_endpoint->startup);
@@ -687,6 +625,10 @@ static pipewire_endpoint_t *_pipewire_create(pipewire_t *__owner, const cJSON *_
 
 static void _pipewire_clock(pipewire_endpoint_t *__endpoint)
 {
+	if (__endpoint->clockDriven != 0)
+	{
+		return;
+	}
 	transport_t *_transport = &__endpoint->transport;
 	uint32_t _before = __atomic_load_n(&_transport->clockSerial, __ATOMIC_ACQUIRE);
 	uint64_t _frame = __atomic_load_n(&_transport->clockFrame, __ATOMIC_RELAXED);
@@ -974,8 +916,8 @@ int main(int __argc, char **__argv)
 		__atomic_store_n(&_endpoint->accepting, 0, __ATOMIC_RELEASE);
 		_pipewire_pending(_endpoint, 0);
 		pw_thread_loop_lock(_owner->loop);
+		graph_driver_destroy(&_endpoint->driver);
 		pw_stream_destroy(_endpoint->stream);
-		pw_loop_destroy_source(pw_thread_loop_get_loop(_owner->loop), _endpoint->graphWatchdog);
 		pw_loop_destroy_source(pw_thread_loop_get_loop(_owner->loop), _endpoint->driveEvent);
 		pw_thread_loop_unlock(_owner->loop);
 		cJSON_Delete(_endpoint->device);

@@ -2,6 +2,7 @@
 #include "../include/shared.h"
 #include "../include/aaudio_policy.h"
 #include "../include/protocol.h"
+#include "../include/playback_buffer.h"
 #include <aaudio/AAudio.h>
 #include <android/log.h>
 #include <jni.h>
@@ -31,6 +32,7 @@ typedef struct
 	int32_t cancelled;
 	int32_t error;
 	int32_t wake;
+	playback_buffer_t playbackBuffer;
 } aaudio_backend_t;
 
 static void _aaudio_backend_error(AAudioStream *__stream, void *__context, aaudio_result_t __error)
@@ -159,6 +161,7 @@ JNIEXPORT jlong JNICALL Java_dev_kiraly_linuxaudio_NativeAudio_create(JNIEnv *__
 	{
 		AAudioStream_setBufferSizeInFrames(_backend->stream, 2 * _burst);
 	}
+	playback_buffer_init(&_backend->playbackBuffer, _burst, AAudioStream_getBufferCapacityInFrames(_backend->stream), AAudioStream_getBufferSizeInFrames(_backend->stream), AAudioStream_getXRunCount(_backend->stream));
 	return (jlong)(uintptr_t)_backend;
 }
 
@@ -208,6 +211,22 @@ static void _aaudio_backend_clock(aaudio_backend_t *__backend)
 	if (_xruns >= 0)
 	{
 		__atomic_store_n(&_header->xruns, (uint32_t)_xruns, __ATOMIC_RELEASE);
+	}
+	if (!__backend->capture)
+	{
+		/* Adapt the native queue to measured underruns, in device bursts.
+		 * Unlike graph pacing this changes only tolerance for writer jitter.
+		 * The former two-burst fixed limit never recovered under load. */
+		int32_t _requested = playback_buffer_observe(&__backend->playbackBuffer, _xruns);
+		if (_requested > 0)
+		{
+			int32_t _actual = AAudioStream_setBufferSizeInFrames(__backend->stream, _requested);
+			if (_actual > 0)
+			{
+				__backend->playbackBuffer.size = _actual;
+				__android_log_print(ANDROID_LOG_INFO, "LinuxAudio", "AAudio playback buffer device=%d frames=%d burst=%d xruns=%d", __backend->device, _actual, __backend->playbackBuffer.burst, _xruns);
+			}
+		}
 	}
 }
 

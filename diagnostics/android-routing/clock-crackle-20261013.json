@@ -1,0 +1,364 @@
+{
+  "date": "2026-10-13",
+  "test": "ioQuake3 demo0001 native SDL PipeWire playback on Phone Speakers",
+  "platform": {
+    "pipewire": "1.6.8",
+    "sdl2_compat": "2.32.70",
+    "sdl3": "3.4.14",
+    "android_helper": "0.1.9",
+    "broker": "0.1.9",
+    "candidate_linux_sha256": "91abc389f16b7f6c9e525a624576f77a72a5edacdf9d38c50849b2b2fd9d1eb0"
+  },
+  "diagnosis": [
+    "Original driver immediately retriggered on graph completion/available FIFO credit, although asynchronous SDL clients are not part of synchronous graph completion.",
+    "Original driver did not publish advancing SPA_IO_Clock time or frame position.",
+    "The original native Android playback buffer remains fixed at two bursts; its underrun counter continued to increase with the corrected Linux driver."
+  ],
+  "audible": {
+    "native_baseline": "Repeated crackling, user confirmed",
+    "pulse_control": "Substantially better; user heard one initial crackle",
+    "native_candidate": "User answered Perfect",
+    "installed_0.1.10_pair": "User answered Yes, still clean"
+  },
+  "captures": {
+    "profile-native-clean": {
+      "samples": 1401,
+      "seconds": 7.97822307,
+      "interval_ms": {
+        "min": 0.0,
+        "median": 8.4653125,
+        "p95": 10.976198,
+        "max": 15.228385
+      },
+      "under_1ms": 571,
+      "clock_first": {
+        "type": "clock",
+        "flags": 0,
+        "id": 43,
+        "name": "",
+        "nsec": 1602658330584,
+        "rate": "1/48000",
+        "position": 0,
+        "duration": 256,
+        "delay": 0,
+        "diff": 0.0,
+        "next_nsec": 0,
+        "transport": "stopped",
+        "cycle": 74196,
+        "xrun": 0
+      },
+      "clock_last": {
+        "type": "clock",
+        "flags": 0,
+        "id": 43,
+        "name": "",
+        "nsec": 1602658330584,
+        "rate": "1/48000",
+        "position": 0,
+        "duration": 256,
+        "delay": 0,
+        "diff": 0.0,
+        "next_nsec": 0,
+        "transport": "stopped",
+        "cycle": 75694,
+        "xrun": 0
+      },
+      "playback_errors": [
+        968,
+        1191
+      ],
+      "raw_sha256": "f14d3c7b2e24ce9d8632fbdfea4bf7c9ab81eb371b2d82d172f698140338af8e",
+      "note": "Intervals are differences of profiler driver signal timestamps; duplicate/batched observations may occur. Not acoustic latency."
+    },
+    "profile-pulse": {
+      "samples": 908,
+      "seconds": 4.981179269,
+      "interval_ms": {
+        "min": -0.251511,
+        "median": 7.726042,
+        "p95": 10.714948,
+        "max": 14.94375
+      },
+      "under_1ms": 351,
+      "clock_first": {
+        "type": "clock",
+        "flags": 0,
+        "id": 43,
+        "name": "",
+        "nsec": 1472434032873,
+        "rate": "1/48000",
+        "position": 0,
+        "duration": 256,
+        "delay": 0,
+        "diff": 0.0,
+        "next_nsec": 0,
+        "transport": "stopped",
+        "cycle": 66859,
+        "xrun": 0
+      },
+      "clock_last": {
+        "type": "clock",
+        "flags": 0,
+        "id": 43,
+        "name": "",
+        "nsec": 1472434032873,
+        "rate": "1/48000",
+        "position": 0,
+        "duration": 256,
+        "delay": 0,
+        "diff": 0.0,
+        "next_nsec": 0,
+        "transport": "stopped",
+        "cycle": 67794,
+        "xrun": 0
+      },
+      "playback_errors": [
+        0,
+        0
+      ],
+      "raw_sha256": "b2aaee50e7e1584ebbf60d3d562425c4a2d0fa40fa44435e996c9874cabac90b",
+      "note": "Intervals are differences of profiler driver signal timestamps; duplicate/batched observations may occur. Not acoustic latency."
+    },
+    "profile-candidate": {
+      "samples": 1485,
+      "seconds": 7.989582861,
+      "interval_ms": {
+        "min": 2.851771,
+        "median": 5.312396,
+        "p95": 6.014427,
+        "max": 37.577083
+      },
+      "under_1ms": 0,
+      "clock_first": {
+        "type": "clock",
+        "flags": 0,
+        "id": 55,
+        "name": "api.android.55",
+        "nsec": 2951117811972,
+        "rate": "1/48000",
+        "position": 532224,
+        "duration": 256,
+        "delay": 1056,
+        "diff": 1.000859,
+        "next_nsec": 2951123140727,
+        "transport": "stopped",
+        "cycle": 2080,
+        "xrun": 0
+      },
+      "clock_last": {
+        "type": "clock",
+        "flags": 0,
+        "id": 55,
+        "name": "api.android.55",
+        "nsec": 2959107468674,
+        "rate": "1/48000",
+        "position": 912128,
+        "duration": 256,
+        "delay": 416,
+        "diff": 1.005,
+        "next_nsec": 2959112775473,
+        "transport": "stopped",
+        "cycle": 3564,
+        "xrun": 0
+      },
+      "playback_errors": [
+        2,
+        4
+      ],
+      "raw_sha256": "4d52349c4a7b3845266b1645837192562ee20bf97d46129dbbba189c53e123a8",
+      "note": "Intervals are differences of profiler driver signal timestamps; duplicate/batched observations may occur. Not acoustic latency."
+    },
+    "profile-candidate-clean": {
+      "samples": 1499,
+      "seconds": 7.983529841,
+      "interval_ms": {
+        "min": 2.975313,
+        "median": 5.3108854999999995,
+        "p95": 5.928489,
+        "max": 10.170573
+      },
+      "under_1ms": 0,
+      "clock_first": {
+        "type": "clock",
+        "flags": 0,
+        "id": 55,
+        "name": "api.android.55",
+        "nsec": 3221637507005,
+        "rate": "1/48000",
+        "position": 13454592,
+        "duration": 256,
+        "delay": 672,
+        "diff": 1.005,
+        "next_nsec": 3221642813804,
+        "transport": "stopped",
+        "cycle": 52558,
+        "xrun": 0
+      },
+      "clock_last": {
+        "type": "clock",
+        "flags": 0,
+        "id": 55,
+        "name": "api.android.55",
+        "nsec": 3229621018097,
+        "rate": "1/48000",
+        "position": 13838080,
+        "duration": 256,
+        "delay": 1120,
+        "diff": 1.00348,
+        "next_nsec": 3229626332935,
+        "transport": "stopped",
+        "cycle": 54056,
+        "xrun": 0
+      },
+      "playback_errors": [
+        29,
+        29
+      ],
+      "raw_sha256": "4ab1df6bd6d6358bec9ae29152574f1d5d288403f7d1ffed521c0134285233cf",
+      "note": "Intervals are differences of profiler driver signal timestamps; duplicate/batched observations may occur. Not acoustic latency."
+    },
+    "profile-installed-speakers": {
+      "seconds": 14.974534161,
+      "samples": 2808,
+      "interval_ms": {
+        "min": 2.853646,
+        "median": 5.311303,
+        "p95": 6.025,
+        "max": 13.948906
+      },
+      "under_1ms": 0,
+      "playback_errors": [
+        0,
+        0
+      ],
+      "clock_first": {
+        "type": "clock",
+        "flags": 0,
+        "id": 35,
+        "name": "api.android.35",
+        "nsec": 3437654107087,
+        "rate": "1/48000",
+        "position": 653568,
+        "duration": 256,
+        "delay": 1248,
+        "diff": 1.004722,
+        "next_nsec": 3437659415352,
+        "transport": "stopped",
+        "cycle": 2554,
+        "xrun": 0
+      },
+      "clock_last": {
+        "type": "clock",
+        "flags": 0,
+        "id": 35,
+        "name": "api.android.35",
+        "nsec": 3452628163367,
+        "rate": "1/48000",
+        "position": 1372416,
+        "duration": 256,
+        "delay": 1536,
+        "diff": 1.004843,
+        "next_nsec": 3452633470997,
+        "transport": "stopped",
+        "cycle": 5362,
+        "xrun": 0
+      },
+      "raw_sha256": "aaf0189afb6010f7ce645aa4218b7282d03783f07452ff1250889b9700867aba"
+    }
+  },
+  "android_followup": {
+    "apk": "0.1.10",
+    "sha256": "181bd5e2bccef90a63d74e0ff0027c31aa98160322bb460b4e7ea906e4ebcef2",
+    "status": "Installed APK versionCode 11/versionName 0.1.10, Start tapped; installed Linux 0.1.10 supervised; native SDL PipeWire replay confirmed clean by user",
+    "old_helper_counter_sample": {
+      "seconds": 34.996768164,
+      "xruns_first": 42,
+      "xruns_last": 178,
+      "mmap": 1,
+      "note": "Counter increase is not a count of user-audible crackles."
+    },
+    "buffer_growth_frames": [
+      192,
+      288,
+      384,
+      480,
+      576,
+      672
+    ],
+    "buffer_rate": 48000,
+    "native_buffer_ms_last": 14,
+    "headers-installed-speakers": [
+      {
+        "epoch": 425,
+        "capture": true,
+        "seconds": 34.996562122,
+        "xruns": [
+          0,
+          0
+        ],
+        "mmap": false,
+        "frame_progress": 1680000,
+        "final_error": 0
+      },
+      {
+        "epoch": 430,
+        "capture": false,
+        "seconds": 34.99651707,
+        "xruns": [
+          6,
+          9
+        ],
+        "mmap": true,
+        "frame_progress": 1679904,
+        "final_error": 0
+      }
+    ],
+    "headers-installed-settled": [
+      {
+        "epoch": 425,
+        "capture": true,
+        "seconds": 34.99430056,
+        "xruns": [
+          0,
+          0
+        ],
+        "mmap": false,
+        "frame_progress": 1680000,
+        "final_error": 0
+      },
+      {
+        "epoch": 430,
+        "capture": false,
+        "seconds": 34.994255195,
+        "xruns": [
+          9,
+          11
+        ],
+        "mmap": true,
+        "frame_progress": 1679712,
+        "final_error": 0
+      }
+    ],
+    "limitation": "Some native underruns remained during adaptation; do not equate them with audible events, claim zero end-to-end underruns or call the native buffer size acoustic latency."
+  },
+  "validation": {
+    "host": "C99 -Wall -Wextra -Werror; ASan/UBSan core, shared memory, broker, AAudio policy and playback buffer tests; Java policy tests; APK signature, desktop/install/startup tests passed",
+    "graph_clock": "100000-cycle 200ppm simulated device drift, delayed wake recovery, rate/quantum changes and reset passed",
+    "integration": "Identical server-built AArch64 binaries passed legacy socket, shared PCM and MMAP preference integration suites natively on phone, in isolated sockets/graphs without hardware audio",
+    "qemu_limit": "QEMU graph run lost a short-file quantum. Clocked real-time integration was therefore rerun natively; emulated timing is not accepted as physical validation. Fixture descriptor publication now occurs only after consumer initialization.",
+    "scope": "Physical calls, Bluetooth audio, long-duration behavior and acoustic latency not measured by this replay."
+  },
+  "sources": [
+    "https://docs.pipewire.org/page_driver.html",
+    "https://pipewire.pages.freedesktop.org/pipewire/page_scheduling.html",
+    "https://developer.android.com/ndk/guides/audio/aaudio/aaudio"
+  ],
+  "installed": {
+    "runtime": "~/.local/lib/linux-audio-routing/0.1.10",
+    "autostart": "LXDE tray points to 0.1.10",
+    "android_broker": "existing Magisk 0.1.9; no redeploy needed",
+    "output": "Phone Speakers",
+    "input": "Phone Microphone top (current session input preserved)",
+    "temporary_supervisor": "Old suspended supervisor terminated/resumed for normal cleanup; new supervisor owns all four audio processes."
+  }
+}
