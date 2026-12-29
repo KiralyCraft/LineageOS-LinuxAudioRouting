@@ -53,6 +53,7 @@ void *transport_shared_worker(void *__context)
 		uint64_t _time = __atomic_load_n(&_header->clockTime, __ATOMIC_RELAXED);
 		uint64_t _presentationFrame = __atomic_load_n(&_header->presentationFrame, __ATOMIC_RELAXED);
 		uint64_t _presentationTime = __atomic_load_n(&_header->presentationTime, __ATOMIC_RELAXED);
+		__atomic_thread_fence(__ATOMIC_ACQUIRE);
 		uint32_t _after = __atomic_load_n(&_header->serial, __ATOMIC_ACQUIRE);
 		if (_before == _after && (_before & 1) == 0)
 		{

@@ -143,6 +143,7 @@ static void _pipewire_latency(pipewire_endpoint_t *__endpoint)
 	transport_t *_transport = &__endpoint->transport;
 	uint32_t _before = __atomic_load_n(&_transport->presentationSerial, __ATOMIC_ACQUIRE);
 	latency_t _point = {__atomic_load_n(&_transport->presentationFrame, __ATOMIC_RELAXED), __atomic_load_n(&_transport->presentationTime, __ATOMIC_RELAXED)};
+	__atomic_thread_fence(__ATOMIC_ACQUIRE);
 	uint32_t _after = __atomic_load_n(&_transport->presentationSerial, __ATOMIC_ACQUIRE);
 	if (_before != _after || (_before & 1) != 0)
 	{
